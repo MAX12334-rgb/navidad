@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para Katy</title>
+    <style>
+        /* =========================================================
+           ESTILOS GENERALES Y FONDO A PANTALLA COMPLETA
+           ========================================================= */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* Sin scroll */
+            font-family: Georgia, 'Times New Roman', serif;
+            color: #ffffff;
+            background: linear-gradient(180deg, #334155 0%, #94a3b8 30%, #f59e0b 58%, #fde68a 72%, #1e293b 100%);
+        }
+
+        /* Video de fondo centrado que cubre toda la pantalla */
+        .fondo-playa {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .fondo-playa video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            display: block;
+        }
+
+        /* Viñeta muy suave para dar contraste a los trazos blancos */
+        .fondo-playa::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.45) 100%);
+            pointer-events: none;
+        }
+
+        /* =========================================================
+           PARTÍCULAS DE ATARDECER, ESTRELLAS Y ESTELA DEL PUNTERO
+           ========================================================= */
+        #capa-ambiente {
+            position: fixed;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .destello-aire {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 250, 220, 0.95) 0%, rgba(253, 224, 71, 0) 70%);
+            pointer-events: none;
+            animation: flotarDestello linear infinite;
+        }
+
+        @keyframes flotarDestello {
+            0% {
+                transform: translateY(0) translateX(0) scale(0.6);
+                opacity: 0;
+            }
+            25% {
+                opacity: 0.85;
+            }
+            75% {
+                opacity: 0.75;
+            }
+            100% {
+                transform: translateY(-35vh) translateX(var(--deriva, 30px)) scale(1.1);
+                opacity: 0;
+            }
+        }
+
+        .estela-puntero {
+            position: fixed;
+            pointer-events: none;
+            z-index: 15;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 0 8px rgba(253, 224, 71, 0.9);
+            animation: desvanecerEstela 0.95s ease-out forwards;
+        }
+
+        @keyframes desvanecerEstela {
+            0% {
+                transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+                opacity: 0.95;
+            }
+            100% {
+                transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - 28px)) scale(1.25) rotate(25deg);
+                opacity: 0;
+            }
+        }
+
+        /* Corazoncitos que suben entre las figuras conforme se acercan */
+        .corazon-cercania {
+            position: fixed;
+            pointer-events: none;
+            z-index: 13;
+            color: rgba(255, 255, 255, 0.95);
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.55);
+            animation: subirCorazonCercania linear forwards;
+        }
+
+        @keyframes subirCorazonCercania {
+            0% {
+                transform: translate(-50%, 0) scale(0.4) rotate(0deg);
+                opacity: 0;
+            }
+            20% {
+                opacity: 0.95;
+            }
+            100% {
+                transform: translate(calc(-50% + var(--sway, 20px)), -135px) scale(1.15) rotate(var(--rot, 15deg));
+                opacity: 0;
+            }
+        }
+
+        /* =========================================================
+           PANTALLA DE INICIO (SI EL NAVEGADOR BLOQUEA EL AUTOPLAY)
+           ========================================================= */
+        #pantalla-inicio {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(15, 15, 20, 0.65);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 1;
+            transition: opacity 0.8s ease;
+        }
+
+        #pantalla-inicio.oculta {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .texto-inicio {
+            font-size: 1.15rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.9);
+            padding: 14px 28px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.25);
+            animation: pulsoSuave 2.4s ease-in-out infinite;
+        }
+
+        @keyframes pulsoSuave {
+            0%, 100% { opacity: 0.65; transform: scale(0.98); }
+            50% { opacity: 1; transform: scale(1.02); }
+        }
+
+        /* =========================================================
+           BOTÓN DISCRETO DE SILENCIAR / ACTIVAR MÚSICA
+           ========================================================= */
+        #btn-audio {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            z-index: 50;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: rgba(0, 0, 0, 0.32);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.25s ease, transform 0.2s ease;
+        }
+
+        #btn-audio:hover {
+            background: rgba(0, 0, 0, 0.52);
+            transform: scale(1.06);
+        }
+
+        /* =========================================================
+           ESCENA INTERACTIVA DE LAS FIGURAS DE PALITOS
+           ========================================================= */
+        #escena {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none; /* Permite detectar el puntero en toda la pantalla */
+        }
+
+        /* Indicador visual sutil en la zona derecha para guiar al usuario */
+        #pista-zona {
+            position: fixed;
+            right: 7%;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 12;
+            font-size: 0.85rem;
+            letter-spacing: 0.08em;
+            color: rgba(255, 255, 255, 0.82);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            text-align: right;
+            animation: flotarPista 2.2s ease-in-out infinite;
+        }
+
+        @keyframes flotarPista {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            50% { transform: translateY(-50%) translateX(-8px); }
+        }
+
+        /* Contenedor de cada figura SVG */
+        .figura-contenedor {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 140px;
+            height: 210px;
+            margin-top: -105px; /* Mitad de la altura para centrar verticalmente */
+            margin-left: -70px; /* Mitad del ancho */
+            opacity: 0; /* Ocultas hasta acercarse a la zona derecha */
+            transition: opacity 0.55s ease;
+            will-change: transform, opacity;
+        }
+
+        /* Animación sutil de respiración cuando están quietas */
+        .cuerpo-animado {
+            transform-origin: 60px 176px;
+            animation: respirarFigura 3s ease-in-out infinite;
+        }
+
+        #figura-mujer .cuerpo-animado {
+            animation-delay: 0.8s;
+        }
+
+        @keyframes respirarFigura {
+            0%, 100% { transform: scaleY(1) translateY(0); }
+            50% { transform: scaleY(1.025) translateY(-2px); }
+        }
+
+        /* Balanceo suave del vestido de la chica */
+        .vestido-animado {
+            transform-origin: 68px 70px;
+            animation: mecerVestido 3.4s ease-in-out infinite;
+        }
+
+        @keyframes mecerVestido {
+            0%, 100% { transform: rotate(-1.5deg); }
+            50% { transform: rotate(2deg); }
+        }
+
+        /* Corazón flotante que aparece cuando ambos se juntan */
+        #corazon-encuentro {
+            position: fixed;
+            top: calc(50% - 118px);
+            left: 50%;
+            transform: translateX(-50%) scale(0.5);
+            z-index: 14;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.9));
+        }
+
+        #corazon-encuentro.activo {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+            animation: flotarCorazonEncuentro 1.8s ease-in-out infinite;
+        }
+
+        @keyframes flotarCorazonEncuentro {
+            0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+            50% { transform: translateX(-50%) translateY(-8px) scale(1.12); }
+        }
+
+        @media (max-width: 600px) {
+            .figura-contenedor {
+                width: 115px;
+                height: 175px;
+                margin-top: -87px;
+                margin-left: -57px;
+            }
+            #corazon-encuentro {
+                top: calc(50% - 98px);
+            }
+        }
+
+        /* Estilo de trazo blanco hecho a mano con sombra suave */
+        .trazo-mano {
+            stroke: #ffffff;
+            stroke-width: 3.2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.7));
+        }
+
+        .vestido-blanco {
+            stroke: #ffffff;
+            stroke-width: 3;
+            stroke-linejoin: round;
+            fill: rgba(255, 255, 255, 0.92);
+            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+        }
+
+        /* =========================================================
+           SOBRE INTERACTIVO Y ANIMACIÓN DE LATIDO / APERTURA
+           ========================================================= */
+        #grupo-sobre {
+            transform-origin: 96px 104px;
+            transition: transform 0.35s ease, filter 0.35s ease;
+        }
+
+        .sobre-fondo {
+            fill: #ffffff;
+            stroke: #ffffff;
+            stroke-width: 2.2;
+            stroke-linejoin: round;
+        }
+
+        .sobre-linea {
+            fill: none;
+            stroke: #334155;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* Solapa superior del sobre para animar su apertura */
+        #solapa-sobre {
+            transform-origin: 82px 96px;
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Cuando las figuras se juntan en el centro, el sobre late y brilla */
+        .sobre-listo {
+            pointer-events: auto !important;
+            cursor: pointer;
+        }
+
+        .sobre-listo #grupo-sobre {
+            animation: latidoSobre 1.1s ease-in-out infinite;
+            filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(253, 224, 71, 0.85));
+        }
+
+        @keyframes latidoSobre {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.24); }
+        }
+
+        /* Animación al hacer clic para abrir el sobre */
+        .sobre-abriendo #solapa-sobre {
+            transform: rotateX(180deg);
+        }
+
+        .sobre-abriendo #grupo-sobre {
+            animation: none;
+            transform: scale(1.35) translateY(-8px);
+        }
+
+        /* =========================================================
+           CARTA DESPLEGADA EN EL CENTRO DE LA PANTALLA
+           ========================================================= */
+        #overlay-carta {
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            background: rgba(10, 10, 15, 0.55);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.45s ease;
+        }
+
+        #overlay-carta.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .papel-carta {
+            position: relative;
+            width: 100%;
+            max-width: 420px;
+            background: #fffdf9;
+            color: #1e293b;
+            border-radius: 16px;
+            padding: 38px 30px 32px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.6);
+            text-align: center;
+            transform: translateY(24px) scale(0.92);
+            transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #overlay-carta.visible .papel-carta {
+            transform: translateY(0) scale(1);
+        }
+
+        /* Botón X para cerrar la carta */
+        #btn-cerrar-carta {
+            position: absolute;
+            top: 12px;
+            right: 14px;
+            width: 34px;
+            height: 34px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.07);
+            color: #475569;
+            font-size: 1.2rem;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        #btn-cerrar-carta:hover {
+            background: rgba(15, 23, 42, 0.15);
+            color: #0f172a;
+        }
+
+        .carta-destinatario {
+            font-size: 1.35rem;
+            font-weight: bold;
+            color: #334155;
+            margin-bottom: 18px;
+        }
+
+        .carta-frase {
+            font-size: 1.25rem;
+            font-style: italic;
+            line-height: 1.6;
+            color: #0f172a;
+            margin-bottom: 22px;
+        }
+
+        .carta-remitente {
+            font-size: 1.15rem;
+            color: #475569;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- FONDO DE VIDEO EN BUCLE A PANTALLA COMPLETA -->
+    <div class="fondo-playa">
+        <video id="video-fondo" src="fondo.mp4" autoplay loop muted playsinline preload="auto"></video>
+    </div>
+
+    <!-- CAPA DE DESTELLOS FLOTANTES EN EL AIRE -->
+    <div id="capa-ambiente"></div>
+
+    <!-- MÚSICA EN BUCLE -->
+    <audio id="musica-fondo" src="musica.mp3" loop preload="auto"></audio>
+
+    <!-- PANTALLA DISCRETA DE INICIO (SI EL NAVEGADOR BLOQUEA EL AUTOPLAY) -->
+    <div id="pantalla-inicio">
+        <div class="texto-inicio">Toca para entrar</div>
+    </div>
+
+    <!-- BOTÓN DE SILENCIAR / ACTIVAR MÚSICA -->
+    <button id="btn-audio" type="button" aria-label="Silenciar o activar música" title="Música">
+        <!-- Ícono de sonido activo -->
+        <svg id="icono-sonido-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <!-- Ícono de silencio -->
+        <svg id="icono-sonido-off" style="display: none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+    </button>
+
+    <!-- INDICADOR VISUAL EN EL LADO DERECHO -->
+    <div id="pista-zona">Acércate aquí &rarr;</div>
+
+    <!-- CORAZÓN QUE APARECE CUANDO SE JUNTAN EN EL CENTRO -->
+    <div id="corazon-encuentro">
+        <svg width="34" height="34" viewBox="0 0 32 32">
+            <path d="M16 28 C16 28 4 19.5 4 11.5 C4 7.5 7 5 10.5 5 C13 5 15 6.5 16 8.5 C17 6.5 19 5 21.5 5 C25 5 28 7.5 28 11.5 C28 19.5 16 28 16 28 Z"
+                  fill="rgba(255,255,255,0.92)" stroke="#ffffff" stroke-width="1.5"/>
+        </svg>
+    </div>
+
+    <!-- ESCENA DE FIGURAS DE PALITOS -->
+    <div id="escena">
+        <!-- FIGURA IZQUIERDA: HOMBRE DE PALITOS SOSTENIENDO EL SOBRE -->
+        <div id="figura-hombre" class="figura-contenedor">
+            <svg viewBox="0 0 130 200" width="100%" height="100%" overflow="visible">
+                <g class="cuerpo-animado">
+                    <!-- Cabeza -->
+                    <circle cx="50" cy="42" r="15" class="trazo-mano"/>
+                    <!-- Torso -->
+                    <line x1="50" y1="57" x2="50" y2="122" class="trazo-mano"/>
+                    <!-- Brazo izquierdo relajado -->
+                    <path id="brazo-izq-hombre" d="M50 74 Q36 92 32 110" class="trazo-mano"/>
+                    <!-- Brazo derecho extendido sosteniendo el sobre -->
+                    <path d="M50 74 Q68 88 83 102" class="trazo-mano"/>
+                    <!-- Piernas articuladas para caminar -->
+                    <line id="pierna-izq-hombre" x1="50" y1="122" x2="34" y2="176" class="trazo-mano"/>
+                    <line id="pierna-der-hombre" x1="50" y1="122" x2="66" y2="176" class="trazo-mano"/>
+
+                    <!-- SOBRE (CARTA) -->
+                    <g id="grupo-sobre">
+                        <!-- Rectángulo del sobre -->
+                        <rect x="82" y="96" width="28" height="19" rx="2.5" class="sobre-fondo"/>
+                        <!-- Pliegues inferiores -->
+                        <polyline points="83,114 96,104 109,114" class="sobre-linea"/>
+                        <!-- Solapa superior animada -->
+                        <polygon id="solapa-sobre" points="82,96 96,107 110,96" fill="#f1f5f9" stroke="#334155" stroke-width="1.6" stroke-linejoin="round"/>
+                    </g>
+                </g>
+            </svg>
+        </div>
+
+        <!-- FIGURA DERECHA: CHICA DE PALITOS CON VESTIDO BLANCO -->
+        <div id="figura-mujer" class="figura-contenedor">
+            <svg viewBox="0 0 130 200" width="100%" height="100%" overflow="visible">
+                <g class="cuerpo-animado">
+                    <!-- Cabello largo sencillo -->
+                    <path d="M53 38 Q48 56 51 70" class="trazo-mano"/>
+                    <path d="M83 38 Q88 56 85 70" class="trazo-mano"/>
+                    <!-- Cabeza -->
+                    <circle cx="68" cy="42" r="15" class="trazo-mano"/>
+                    <!-- Cuello / parte superior del torso -->
+                    <line x1="68" y1="57" x2="68" y2="72" class="trazo-mano"/>
+                    <!-- Brazo izquierdo hacia adelante -->
+                    <path d="M68 74 Q52 88 44 102" class="trazo-mano"/>
+                    <!-- Brazo derecho -->
+                    <path id="brazo-der-mujer" d="M68 74 Q82 90 86 108" class="trazo-mano"/>
+                    <!-- Vestido blanco con balanceo suave -->
+                    <polygon points="68,70 46,132 90,132" class="vestido-blanco vestido-animado"/>
+                    <!-- Piernas articuladas debajo del vestido -->
+                    <line id="pierna-izq-mujer" x1="58" y1="132" x2="54" y2="176" class="trazo-mano"/>
+                    <line id="pierna-der-mujer" x1="78" y1="132" x2="82" y2="176" class="trazo-mano"/>
+                </g>
+            </svg>
+        </div>
+    </div>
+
+    <!-- MODAL DE LA CARTA ABIERTA -->
+    <div id="overlay-carta" role="dialog" aria-modal="true" aria-labelledby="carta-titulo">
+        <div class="papel-carta">
+            <button id="btn-cerrar-carta" type="button" aria-label="Cerrar carta">&times;</button>
+            <p id="carta-titulo" class="carta-destinatario"></p>
+            <p id="carta-texto" class="carta-frase"></p>
+            <p id="carta-firma" class="carta-remitente"></p>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           CONFIGURACIÓN FÁCIL DE PERSONALIZAR
+           ========================================================= */
+        const CONFIG = {
+            // 1. Textos de la carta y nombre del remitente
+            destinatario: "Para Katy:",
+            frase: "“Quisiera volver a verte con aquel vestido”",
+            remitente: "— Max",
+
+            // 2. Volumen inicial de la música (de 0.0 a 1.0)
+            volumenMusica: 0.35,
+
+            // 3. Distancia de activación (porcentaje del ancho de pantalla desde la derecha)
+            // 0.45 significa que se activan al entrar en el 45% derecho de la pantalla
+            zonaActivacionDerecha: 0.45,
+
+            // 4. Distancia máxima que se acercan al centro para habilitar el clic en el sobre (en píxeles)
+            radioCentroActivacion: 95,
+
+            // 5. Velocidad de suavizado del movimiento (0.05 = muy lento/suave, 0.25 = rápido)
+            velocidadInterpolacion: 0.10,
+
+            // 6. Separación máxima entre ambas figuras en píxeles (se ajusta en móvil automáticamente)
+            separacionMaximaDesktop: 170,
+            separacionMaximaMovil: 110
+        };
+
+        /* =========================================================
+           REFERENCIAS DEL DOM Y ESTADO
+           ========================================================= */
+        const musica = document.getElementById('musica-fondo');
+        const pantallaInicio = document.getElementById('pantalla-inicio');
+        const btnAudio = document.getElementById('btn-audio');
+        const iconoSonidoOn = document.getElementById('icono-sonido-on');
+        const iconoSonidoOff = document.getElementById('icono-sonido-off');
+
+        const pistaZona = document.getElementById('pista-zona');
+        const capaAmbiente = document.getElementById('capa-ambiente');
+        const corazonEncuentro = document.getElementById('corazon-encuentro');
+        const figuraHombre = document.getElementById('figura-hombre');
+        const figuraMujer = document.getElementById('figura-mujer');
+
+        // Extremidades para animar pasos al caminar
+        const piernaIzqHombre = document.getElementById('pierna-izq-hombre');
+        const piernaDerHombre = document.getElementById('pierna-der-hombre');
+        const brazoIzqHombre = document.getElementById('brazo-izq-hombre');
+        const piernaIzqMujer = document.getElementById('pierna-izq-mujer');
+        const piernaDerMujer = document.getElementById('pierna-der-mujer');
+        const brazoDerMujer = document.getElementById('brazo-der-mujer');
+
+        const overlayCarta = document.getElementById('overlay-carta');
+        const btnCerrarCarta = document.getElementById('btn-cerrar-carta');
+
+        // Cargar textos configurados en la carta
+        document.getElementById('carta-titulo').textContent = CONFIG.destinatario;
+        document.getElementById('carta-texto').textContent = CONFIG.frase;
+        document.getElementById('carta-firma').textContent = CONFIG.remitente;
+
+        // Variables de estado de interacción
+        let escenaVisible = false;
+        let objetivoProgreso = 0; // 0 = separadas, 1 = juntas en el centro
+        let progresoActual = 0;   // Valor interpolado suavemente
+        let fasePaso = 0;         // Fase de caminata según movimiento
+        let ultimoTiempoEstela = 0;
+        let ultimoTiempoCorazon = 0;
+        let sobreListo = false;
+        let cartaAbierta = false;
+
+        /* =========================================================
+           PARTÍCULAS DE ATARDECER Y ESTELA AL MOVER EL PUNTERO
+           ========================================================= */
+        function crearDestellosAmbiente() {
+            for (let i = 0; i < 22; i++) {
+                const destello = document.createElement('span');
+                destello.className = 'destello-aire';
+                const tam = 3 + Math.random() * 5;
+                destello.style.width = `${tam}px`;
+                destello.style.height = `${tam}px`;
+                destello.style.left = `${Math.random() * 100}%`;
+                destello.style.top = `${35 + Math.random() * 60}%`;
+                destello.style.setProperty('--deriva', `${(Math.random() - 0.5) * 80}px`);
+                destello.style.animationDuration = `${6 + Math.random() * 7}s`;
+                destello.style.animationDelay = `${Math.random() * 6}s`;
+                capaAmbiente.appendChild(destello);
+            }
+        }
+        crearDestellosAmbiente();
+
+        function emitirEstela(x, y, forzarCorazon = false) {
+            const ahora = performance.now();
+            if (!forzarCorazon && ahora - ultimoTiempoEstela < 65) return;
+            ultimoTiempoEstela = ahora;
+
+            const particula = document.createElement('span');
+            particula.className = 'estela-puntero';
+            particula.textContent = forzarCorazon ? '♡' : (Math.random() > 0.35 ? '✦' : '♡');
+            particula.style.left = `${x}px`;
+            particula.style.top = `${y}px`;
+            particula.style.fontSize = forzarCorazon ? `${14 + Math.random() * 8}px` : `${10 + Math.random() * 7}px`;
+            particula.style.setProperty('--dx', `${(Math.random() - 0.5) * 44}px`);
+            document.body.appendChild(particula);
+
+            setTimeout(() => particula.remove(), 950);
+        }
+
+        // Genera corazoncitos flotando entre las dos figuras según qué tan cerca estén
+        function emitirCorazonPorCercania(progreso) {
+            if (!escenaVisible || cartaAbierta || progreso < 0.25) return;
+
+            const ahora = performance.now();
+            // Mientras más cerca están (progreso -> 1), salen con más frecuencia
+            const intervalo = 950 - (progreso * 730);
+            if (ahora - ultimoTiempoCorazon < intervalo) return;
+            ultimoTiempoCorazon = ahora;
+
+            const centroX = window.innerWidth / 2;
+            const centroY = window.innerHeight / 2;
+            const corazon = document.createElement('span');
+            const simbolos = ['♥', '♡'];
+
+            corazon.className = 'corazon-cercania';
+            corazon.textContent = simbolos[Math.floor(Math.random() * simbolos.length)];
+            corazon.style.left = `${centroX + (Math.random() - 0.5) * (90 * (1.2 - progreso * 0.6))}px`;
+            corazon.style.top = `${centroY - 15 + (Math.random() - 0.5) * 35}px`;
+            corazon.style.fontSize = `${12 + progreso * 12 + Math.random() * 6}px`;
+            corazon.style.setProperty('--sway', `${(Math.random() - 0.5) * 55}px`);
+            corazon.style.setProperty('--rot', `${(Math.random() - 0.5) * 35}deg`);
+
+            const duracion = 1.6 + Math.random() * 0.9;
+            corazon.style.animationDuration = `${duracion}s`;
+            document.body.appendChild(corazon);
+
+            setTimeout(() => corazon.remove(), duracion * 1000);
+        }
+
+        /* =========================================================
+           CONTROL DE MÚSICA Y PANTALLA DE INICIO
+           ========================================================= */
+        musica.volume = CONFIG.volumenMusica;
+
+        function actualizarIconoAudio() {
+            const silenciado = musica.muted || musica.paused;
+            iconoSonidoOn.style.display = silenciado ? 'none' : 'block';
+            iconoSonidoOff.style.display = silenciado ? 'block' : 'none';
+        }
+
+        function iniciarMusica() {
+            // Ocultar la pantalla de inicio inmediatamente al tocar/hacer clic
+            pantallaInicio.classList.add('oculta');
+
+            // Asegurar que el video de fondo también se reproduzca si estaba pausado
+            const videoFondo = document.getElementById('video-fondo');
+            if (videoFondo && videoFondo.paused) {
+                videoFondo.play().catch(() => {});
+            }
+
+            musica.muted = false;
+            musica.play().then(() => {
+                pantallaInicio.classList.add('oculta');
+                actualizarIconoAudio();
+            }).catch(() => {
+                // Si el navegador bloquea el autoplay, igualmente se oculta la pantalla de inicio al tocar
+                actualizarIconoAudio();
+            });
+        }
+
+        // Primer clic o toque en la pantalla de inicio entra de inmediato y activa el audio
+        pantallaInicio.addEventListener('click', iniciarMusica);
+        pantallaInicio.addEventListener('touchstart', iniciarMusica, { passive: true });
+
+        // Botón de silenciar / activar sonido
+        btnAudio.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (musica.paused) {
+                musica.muted = false;
+                musica.play().then(actualizarIconoAudio).catch(() => {});
+            } else {
+                musica.muted = !musica.muted;
+                actualizarIconoAudio();
+            }
+        });
+
+        /* =========================================================
+           LÓGICA DE POSICIÓN DEL PUNTERO / DEDO
+           ========================================================= */
+        function evaluarCoordenadas(clientX, clientY) {
+            if (cartaAbierta) return;
+
+            emitirEstela(clientX, clientY);
+
+            const ancho = window.innerWidth;
+            const alto = window.innerHeight;
+            const centroX = ancho / 2;
+            const centroY = alto / 2;
+
+            // Zona sensible amplia en el lado derecho (desde el centro hacia la derecha)
+            const limiteIzquierdoZonaDerecha = ancho * (1 - CONFIG.zonaActivacionDerecha);
+            const toleranciaVertical = alto * 0.42;
+            const enZonaDerecha = (clientX >= limiteIzquierdoZonaDerecha) &&
+                                  (Math.abs(clientY - centroY) <= toleranciaVertical);
+
+            // Si entra en la zona derecha, aparecen las figuras con fade
+            if (enZonaDerecha && !escenaVisible) {
+                escenaVisible = true;
+                figuraHombre.style.opacity = '1';
+                figuraMujer.style.opacity = '1';
+                pistaZona.style.opacity = '0';
+            }
+
+            if (!escenaVisible) return;
+
+            // Calcular distancia actual del puntero/dedo al centro de la pantalla
+            const dx = clientX - centroX;
+            const dy = clientY - centroY;
+            const distanciaAlCentro = Math.hypot(dx, dy);
+
+            // Distancia máxima de referencia desde el borde derecho hasta el centro
+            const distanciaMaxima = Math.max(centroX * 0.85, 180);
+
+            // Convertir distancia en progreso (0 = lejos, 1 = en el centro)
+            let progreso = 1 - ((distanciaAlCentro - CONFIG.radioCentroActivacion * 0.6) / (distanciaMaxima - CONFIG.radioCentroActivacion * 0.6));
+            objetivoProgreso = Math.max(0, Math.min(1, progreso));
+        }
+
+        // Eventos para computadora (Mouse)
+        window.addEventListener('mousemove', (e) => {
+            evaluarCoordenadas(e.clientX, e.clientY);
+        });
+
+        // Eventos para celular (Touch)
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                evaluarCoordenadas(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                evaluarCoordenadas(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        /* =========================================================
+           BUCLE DE ANIMACIÓN SUAVE (INTERPOLACIÓN)
+           ========================================================= */
+        function animarEscena() {
+            const diferencia = objetivoProgreso - progresoActual;
+            // Interpolación lineal suave hacia el objetivo
+            progresoActual += diferencia * CONFIG.velocidadInterpolacion;
+
+            const esMovil = window.innerWidth <= 600;
+            const separacionMax = esMovil ? CONFIG.separacionMaximaMovil : CONFIG.separacionMaximaDesktop;
+            const separacionMin = esMovil ? 36 : 44; // Distancia justa para que el sobre quede frente a ella
+
+            // Calcular desplazamiento horizontal desde el centro
+            const desplazamiento = separacionMax - (separacionMax - separacionMin) * progresoActual;
+
+            // Animar pasos de caminata proporcionales a la velocidad con la que se acercan o alejan
+            const velocidadMovimiento = Math.min(Math.abs(diferencia) * 18, 1);
+            if (velocidadMovimiento > 0.02) {
+                fasePaso += 0.22 * (0.4 + velocidadMovimiento);
+            }
+            const amplitudPaso = 11 * velocidadMovimiento;
+            const paso = Math.sin(fasePaso) * amplitudPaso;
+            const reboteVertical = -Math.abs(Math.cos(fasePaso)) * (3.5 * velocidadMovimiento);
+
+            // Actualizar piernas y brazos del hombre
+            piernaIzqHombre.setAttribute('x2', (34 + paso).toFixed(1));
+            piernaDerHombre.setAttribute('x2', (66 - paso).toFixed(1));
+            brazoIzqHombre.setAttribute('d', `M50 74 Q${(36 - paso * 0.5).toFixed(1)} 92 ${(32 - paso * 0.8).toFixed(1)} 110`);
+
+            // Actualizar piernas y brazos de la chica
+            piernaIzqMujer.setAttribute('x2', (54 - paso).toFixed(1));
+            piernaDerMujer.setAttribute('x2', (82 + paso).toFixed(1));
+            brazoDerMujer.setAttribute('d', `M68 74 Q${(82 + paso * 0.5).toFixed(1)} 90 ${(86 + paso * 0.8).toFixed(1)} 108`);
+
+            // Ligera inclinación cariñosa cuando ya están juntos
+            const inclinacion = progresoActual >= 0.88 ? (progresoActual - 0.88) * 28 : 0;
+
+            figuraHombre.style.transform = `translate(${-desplazamiento}px, ${reboteVertical}px) rotate(${inclinacion}deg)`;
+            figuraMujer.style.transform = `translate(${desplazamiento}px, ${reboteVertical}px) rotate(${-inclinacion}deg)`;
+
+            // Emitir corazoncitos flotantes proporcionales a qué tan cerca están
+            emitirCorazonPorCercania(progresoActual);
+
+            // Activar estado clickeable del sobre y corazón flotante cuando están juntas en el centro
+            const estanJuntas = escenaVisible && progresoActual >= 0.88;
+            if (estanJuntas !== sobreListo) {
+                sobreListo = estanJuntas;
+                if (sobreListo) {
+                    figuraHombre.classList.add('sobre-listo');
+                    corazonEncuentro.classList.add('activo');
+                } else {
+                    figuraHombre.classList.remove('sobre-listo');
+                    corazonEncuentro.classList.remove('activo');
+                }
+            }
+
+            requestAnimationFrame(animarEscena);
+        }
+
+        requestAnimationFrame(animarEscena);
+
+        /* =========================================================
+           APERTURA Y CIERRE DE LA CARTA
+           ========================================================= */
+        function abrirCarta(e) {
+            if (!sobreListo || cartaAbierta) return;
+            e.stopPropagation();
+
+            cartaAbierta = true;
+            figuraHombre.classList.add('sobre-abriendo');
+
+            // Ráfaga de pequeños corazones blancos al abrir el sobre
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight / 2;
+            for (let i = 0; i < 12; i++) {
+                setTimeout(() => {
+                    emitirEstela(cx + (Math.random() - 0.5) * 60, cy + (Math.random() - 0.5) * 40, true);
+                }, i * 35);
+            }
+
+            // Breve pausa para apreciar la animación de apertura del sobre
+            setTimeout(() => {
+                overlayCarta.classList.add('visible');
+            }, 380);
+        }
+
+        function cerrarCarta() {
+            cartaAbierta = false;
+            overlayCarta.classList.remove('visible');
+            figuraHombre.classList.remove('sobre-abriendo');
+        }
+
+        // Permitir abrir tocando el sobre o la figura cuando están juntas
+        figuraHombre.addEventListener('click', abrirCarta);
+        figuraHombre.addEventListener('touchend', (e) => {
+            if (sobreListo && !cartaAbierta) {
+                e.preventDefault();
+                abrirCarta(e);
+            }
+        });
+
+        // Cerrar carta con la X o tocando fuera del papel
+        btnCerrarCarta.addEventListener('click', cerrarCarta);
+        overlayCarta.addEventListener('click', (e) => {
+            if (e.target === overlayCarta) {
+                cerrarCarta();
+            }
+        });
+    </script>
+</body>
+</html>
